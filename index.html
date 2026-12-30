@@ -109,9 +109,18 @@ search.addEventListener('input', filter);
 async function start() {
   status.textContent = 'Загрузка… Это может занять несколько минут.';
   try {
-  const res = await fetch(SCRIPT_URL, {method: 'POST', body: prompt('Пароль') || ''});
-    const data = await res.json();
-    if (data.error) throw new Error(data.error);
+let password = null;
+try { password = localStorage.getItem('password'); } catch (e) {}
+password = password || prompt('Пароль') || '';
+const res = await fetch(SCRIPT_URL, {method: 'POST', body: password});
+const data = await res.json();
+if (data.error) {
+  if (data.error === 'Неверный пароль') {
+    try { localStorage.removeItem('password'); } catch (e) {}
+  }
+  throw new Error(data.error);
+}
+try { localStorage.setItem('password', password); } catch (e) {}
     addFolder(data, tree, true);
     status.textContent = 'Книг: ' + books;
     filter();
