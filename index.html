@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Моя библиотека</title>
+<style>
+:root{color-scheme:light;--bg:#f3f6f4;--fg:#1c2b27;--line:#c5d3ce;--link:#0b6656}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#14201d;--fg:#e3ece9;--line:#344943;--link:#6fd3bd}
+body{margin:0;background:var(--bg);color:var(--fg);font:1rem/1.6 Georgia,serif}
+/* высота шапки: меняйте 275px; center 50% задаёт, какая часть картинки видна */
+.banner{display:block;width:100%;height:275px;object-fit:cover;object-position:center 50%}
+main{max-width:60rem;margin:0 auto;padding:1rem}
+.top{display:flex;flex-wrap:wrap;gap:1rem;justify-content:space-between;align-items:center}
+button{font:inherit;padding:.4rem .9rem;background:transparent;color:var(--fg);border:1px solid var(--line);border-radius:2rem;cursor:pointer}
+iframe{width:100%;height:70vh;border:1px solid var(--line);background:#fff}
+input{box-sizing:border-box;width:100%;padding:.6rem;font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line)}
+ul{list-style:none;margin:0;padding-left:1.1rem;border-left:1px solid var(--line)}
+#tree{padding:0;border:0}
+summary{cursor:pointer;font-weight:bold}
+a{color:var(--link);overflow-wrap:anywhere}
+
+
+ul ul{padding-left:1.8rem}   /* сдвиг вложенных пунктов */
+li{margin:.4rem 0}           /* промежуток между строками */
+summary, li > a{
+  padding:.45rem .8rem;
+  border-radius:.4rem;
+  background:rgba(120,170,155,.1);
+}
+li > a{display:block;text-decoration:none}
+summary:hover, li > a:hover{background:rgba(120,170,155,.25)}
+
+</style>
+</head>
+<body>
+<img class="banner" src="https://raw.githubusercontent.com/pashogi/books/refs/heads/main/Ebooks.webp" alt="">
+<main>
+  <div class="top">
+    <h1>Моя библиотека</h1>
+    <button id="theme" type="button"></button>
+  </div>
+  <input id="search" type="search" placeholder="Поиск по названию" aria-label="Поиск по названию">
+  <p id="status" role="status"></p>
+  <ul id="tree"></ul>
+</main>
+<script>
+const button = document.getElementById('theme');
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  button.textContent = theme === 'dark' ? '☀️ Светлая тема' : '🌙 Тёмная тема';
+}
+let saved;
+try { saved = localStorage.getItem('theme'); } catch (e) {}
+setTheme(saved || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+button.addEventListener('click', () => {
+  const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  setTheme(next);
+  try { localStorage.setItem('theme', next); } catch (e) {}
+});
+// Адрес веб-приложения Apps Script (заканчивается на /exec)
+const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwb9BlVZrcHnS_Aa2XytdlOilqMNnzfRtLP3dA-4G_VjZ6mGJR8IDF1IP1ydk6YoYg3iQ/exec';
+
+const status = document.getElementById('status');
+const tree = document.getElementById('tree');
+const search = document.getElementById('search');
+let books = 0;
+
+function addFolder(folder, parent, open) {
+  const li = document.createElement('li');
+  const details = document.createElement('details');
+  const summary = document.createElement('summary');
+  const ul = document.createElement('ul');
+  details.open = open;
+  summary.textContent = folder.name;
+  folder.folders.forEach(f => addFolder(f, ul, false));
+  folder.files.forEach(f => {
+    const item = document.createElement('li');
+    const a = document.createElement('a');
+    a.textContent = f.name;
+    a.href = f.url;
+    item.append(a);
+    ul.append(item);
+    books++;
+  });
+  if (!ul.children.length) ul.innerHTML = '<li>Пусто</li>';
+  details.append(summary, ul);
+  li.append(details);
+  parent.append(li);
+}
+
+function filter() {
+  const q = search.value.trim().toLowerCase();
+  const all = [...tree.querySelectorAll('li')];
+  all.forEach(li => li.hidden = !!q);
+  if (!q) return;
+  for (const li of all) {
+    const own = li.querySelector(':scope > a, :scope > details > summary');
+    if (!own?.textContent.toLowerCase().includes(q)) continue;
+    li.querySelectorAll('li').forEach(x => x.hidden = false);
+    for (let n = li; n !== tree; n = n.parentElement) {
+      if (n.tagName === 'LI') n.hidden = false;
+      if (n.tagName === 'DETAILS') n.open = true;
+    }
+  }
+}
+search.addEventListener('input', filter);
+
+async function start() {
+  status.textContent = 'Загрузка… Это может занять несколько минут.';
+  try {
+    const res = await fetch(SCRIPT_URL, {cache: 'no-store'});
+    const data = await res.json();
+    if (data.error) throw new Error(data.error);
+    addFolder(data, tree, true);
+    status.textContent = 'Книг: ' + books;
+    filter();
+  } catch (e) {
+    status.textContent = 'Не удалось загрузить список. Проверьте адрес скрипта и доступ к нему. ' + e.message;
+  }
+}
+start();
+
+</script>
+</body>
+</html>
