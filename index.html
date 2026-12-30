@@ -109,7 +109,7 @@ search.addEventListener('input', filter);
 async function start() {
   status.textContent = 'Загрузка… Это может занять несколько минут.';
   try {
-    const res = await fetch(SCRIPT_URL, {cache: 'no-store'});
+  const res = await fetch(SCRIPT_URL, {method: 'POST', body: prompt('Пароль') || ''});
     const data = await res.json();
     if (data.error) throw new Error(data.error);
     addFolder(data, tree, true);
